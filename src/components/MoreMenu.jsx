@@ -29,7 +29,7 @@ export const FEATURE_COMPONENTS = {
 };
 
 // feature/onSelectFeature로 상위(page.js)가 제어합니다 — 홈 대시보드의
-// 바로가기 카드에서도 특정 기능을 바로 열 수 있어야 하기 때문입니다.
+// 요약 카드에서도 특정 기능을 바로 열 수 있어야 하기 때문입니다.
 export function MoreMenu({ feature, onSelectFeature, navTabs = [], onGoTab }) {
   const { theme } = useTheme();
   const lm = theme === 'light';

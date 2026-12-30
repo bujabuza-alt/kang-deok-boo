@@ -14,7 +14,7 @@ export const MAIN_TABS = [
   { id: 'timebox', icon: CalendarClock, label: '타임박스' },
 ];
 
-// 홈 대시보드의 바로가기 그리드와 '더보기' 화면도 이 목록을 함께 사용합니다.
+// '더보기' 화면도 이 목록을 함께 사용합니다.
 export const MORE_FEATURES = [
   { id: 'meal', label: '식사메뉴', icon: Utensils },
   { id: 'memo', label: '메모', icon: StickyNote },
