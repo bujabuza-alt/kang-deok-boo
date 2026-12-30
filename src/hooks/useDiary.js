@@ -6,7 +6,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { pushKey } from '@/lib/sync';
 import { useSyncListener } from '@/hooks/useSyncListener';
-import { isEmptyEntry } from '@/lib/diary';
+import { isEmptyEntry, mergeEntries } from '@/lib/diary';
 
 const STORAGE_KEY = 'kang-deok-boo-diary';
 
@@ -34,10 +34,7 @@ export function useDiary() {
   useSyncListener(STORAGE_KEY, reload);
 
   // entry가 비어 있으면 그 날짜의 기록을 지웁니다.
-  const saveEntry = useCallback((date, entry) => {
-    const next = read();
-    if (!entry || isEmptyEntry(entry)) delete next[date];
-    else next[date] = entry;
+  const persist = useCallback((next) => {
     setEntries(next);
     try {
       const json = JSON.stringify(next);
@@ -48,5 +45,14 @@ export function useDiary() {
     }
   }, []);
 
-  return { entries, loaded, saveEntry };
+  const saveEntry = useCallback((date, entry) => {
+    const next = read();
+    if (!entry || isEmptyEntry(entry)) delete next[date];
+    else next[date] = entry;
+    persist(next);
+  }, [persist]);
+
+  const importEntries = useCallback((incoming) => persist(mergeEntries(read(), incoming)), [persist]);
+
+  return { entries, loaded, saveEntry, importEntries };
 }

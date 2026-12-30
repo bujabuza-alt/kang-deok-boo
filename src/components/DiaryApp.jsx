@@ -8,7 +8,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useDiary } from '@/hooks/useDiary';
-import { diaryDate, draftFor } from '@/lib/diary';
+import { diaryDate, draftFor, parseImport } from '@/lib/diary';
 import { IconButton } from './ui/IconButton';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { DiaryPhotos } from './DiaryPhotos';
@@ -97,7 +97,8 @@ function DiaryEditor({ date, initial, lm, onSave }) {
 export function DiaryApp() {
   const { theme } = useTheme();
   const lm = theme === 'light';
-  const { entries, loaded, saveEntry } = useDiary();
+  const { entries, loaded, saveEntry, importEntries } = useDiary();
+  const [importMsg, setImportMsg] = useState('');
   const [today] = useState(() => diaryDate());
   const [date, setDate] = useState(today);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -105,6 +106,20 @@ export function DiaryApp() {
 
   // 오프라인 등으로 올라가지 못한 사진을 다시 올립니다.
   useEffect(() => { uploadPendingImages().catch(() => {}); }, []);
+
+  const importFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const incoming = parseImport(await file.text());
+      importEntries(incoming);
+      setVersion((v) => v + 1);
+      setImportMsg(`${Object.keys(incoming).length}일치를 가져왔어요.`);
+    } catch {
+      setImportMsg('일기 가져오기 파일이 아니에요.');
+    }
+  };
 
   if (!loaded) return null;
 
@@ -154,6 +169,12 @@ export function DiaryApp() {
           </ul>
         </div>
       )}
+
+      <label className={`mt-6 block text-center py-2.5 rounded-xl text-xs font-bold cursor-pointer ${lm ? 'bg-slate-100 text-slate-600' : 'bg-gray-800 text-gray-400'}`}>
+        일기 가져오기
+        <input type="file" accept=".json,application/json" onChange={importFile} className="sr-only" />
+      </label>
+      {importMsg && <p className={`mt-2 text-xs text-center ${lm ? 'text-slate-500' : 'text-gray-400'}`}>{importMsg}</p>}
 
       <ConfirmDialog
         open={deleteConfirm}
