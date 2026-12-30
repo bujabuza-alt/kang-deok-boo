@@ -52,6 +52,40 @@ export function imageIds(entries) {
   return Object.values(entries || {}).flatMap((e) => e.images || []);
 }
 
+// 가져온 일기를 기존 일기에 합칩니다. 기존 내용은 덮어쓰지 않고, 같은 내용은 한 번만 넣습니다.
+export function mergeEntries(current, incoming) {
+  const next = { ...current };
+  for (const [date, entry] of Object.entries(incoming)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const base = next[date] || { items: [], note: '', images: [] };
+    const items = base.items.map((i) => ({ ...i }));
+    let note = base.note;
+    const addNote = (text) => {
+      if (text && !note.includes(text)) note = note ? `${note}\n${text}` : text;
+    };
+    for (const { q, a } of entry.items || []) {
+      if (typeof q !== 'string' || typeof a !== 'string' || !a.trim()) continue;
+      const same = items.find((i) => i.q === q);
+      if (!same) items.push({ q, a });
+      else if (!same.a.trim()) same.a = a;
+      else if (same.a !== a) addNote(`${q} ${a}`);
+    }
+    addNote(typeof entry.note === 'string' ? entry.note : '');
+    const merged = { ...base, items, note };
+    if (!isEmptyEntry(merged)) next[date] = merged;
+  }
+  return next;
+}
+
+// 가져오기 파일({ type: 'kdb-diary', entries })을 읽습니다. 형식이 다르면 오류.
+export function parseImport(text) {
+  const json = JSON.parse(text);
+  if (json?.type !== 'kdb-diary' || !json.entries || typeof json.entries !== 'object') {
+    throw new Error('not a diary import file');
+  }
+  return json.entries;
+}
+
 export function isEmptyEntry(entry) {
   return !entry.note.trim() && !entry.images?.length && entry.items.every((i) => !i.a.trim());
 }
