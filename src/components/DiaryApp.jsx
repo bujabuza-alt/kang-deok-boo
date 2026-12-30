@@ -1,0 +1,138 @@
+'use client';
+// ──────────────────────────────────────────────────────────────────────────────
+// components/DiaryApp.jsx
+// '일기' 탭. 오늘의 질문에 답하고, 지난 일기를 날짜별로 다시 보고 고칩니다.
+// 입력 칸을 벗어날 때마다 자동 저장합니다.
+// ──────────────────────────────────────────────────────────────────────────────
+import { useState, useEffect } from 'react';
+import { Trash2 } from 'lucide-react';
+import { useTheme } from '@/context/ThemeContext';
+import { useDiary } from '@/hooks/useDiary';
+import { diaryDate, draftFor } from '@/lib/diary';
+import { IconButton } from './ui/IconButton';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+
+function DiaryEditor({ date, initial, lm, onSave }) {
+  const [draft, setDraft] = useState(initial);
+  const [dirty, setDirty] = useState(false);
+
+  // 다른 기기에서 갱신된 내용은, 여기서 쓰는 중이 아닐 때만 반영합니다.
+  const incoming = JSON.stringify(initial);
+  useEffect(() => {
+    if (!dirty) setDraft(JSON.parse(incoming));
+  }, [incoming, dirty]);
+
+  const change = (next) => { setDraft(next); setDirty(true); };
+  const commit = () => {
+    if (!dirty) return;
+    onSave(date, draft);
+    setDirty(false);
+  };
+
+  const field = `w-full rounded-xl px-3 py-2 text-sm focus:outline-none resize-none ${
+    lm ? 'bg-slate-100 text-slate-700 placeholder:text-slate-400' : 'bg-gray-800 text-gray-100 placeholder:text-gray-500'
+  }`;
+  const label = `block text-sm font-bold mb-1.5 ${lm ? 'text-slate-800' : 'text-gray-100'}`;
+
+  return (
+    <div className="space-y-4">
+      {draft.items.map((item, i) => (
+        <label key={item.q} className="block">
+          <span className={label}>{item.q}</span>
+          <textarea
+            rows={2}
+            value={item.a}
+            onChange={(e) => change({ ...draft, items: draft.items.map((it, j) => (j === i ? { ...it, a: e.target.value } : it)) })}
+            onBlur={commit}
+            className={field}
+          />
+        </label>
+      ))}
+      <label className="block">
+        <span className={label}>자유롭게</span>
+        <textarea
+          rows={4}
+          value={draft.note}
+          onChange={(e) => change({ ...draft, note: e.target.value })}
+          onBlur={commit}
+          className={field}
+        />
+      </label>
+      <button
+        onClick={commit}
+        disabled={!dirty}
+        className="w-full py-2.5 bg-indigo-600 text-white rounded-xl font-medium text-sm disabled:opacity-40"
+      >
+        {dirty ? '저장' : '저장됨'}
+      </button>
+    </div>
+  );
+}
+
+export function DiaryApp() {
+  const { theme } = useTheme();
+  const lm = theme === 'light';
+  const { entries, loaded, saveEntry } = useDiary();
+  const [today] = useState(() => diaryDate());
+  const [date, setDate] = useState(today);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [version, setVersion] = useState(0); // 삭제 후 입력 칸을 새로 만듭니다.
+
+  if (!loaded) return null;
+
+  const dates = Object.keys(entries).sort().reverse();
+
+  return (
+    <div className="max-w-3xl mx-auto w-full px-4 py-6">
+      <div className="flex items-center gap-2 mb-5">
+        <input
+          type="date"
+          value={date}
+          max={today}
+          onChange={(e) => e.target.value && setDate(e.target.value)}
+          aria-label="일기 날짜"
+          className={`rounded-xl px-3 py-2 text-sm ${lm ? 'bg-slate-100 text-slate-700' : 'bg-gray-800 text-gray-100 [color-scheme:dark]'}`}
+        />
+        {date !== today && (
+          <button onClick={() => setDate(today)} className={`text-sm font-medium ${lm ? 'text-indigo-600' : 'text-violet-400'}`}>
+            오늘
+          </button>
+        )}
+        <div className="ml-auto">
+          {entries[date] && <IconButton icon={Trash2} tone="danger" label="일기 삭제" onClick={() => setDeleteConfirm(true)} />}
+        </div>
+      </div>
+
+      <DiaryEditor key={`${date}-${version}`} date={date} initial={draftFor(entries, date)} lm={lm} onSave={saveEntry} />
+
+      {dates.length > 0 && (
+        <div className="mt-8">
+          <h3 className={`text-sm font-bold mb-2 ${lm ? 'text-slate-800' : 'text-white'}`}>지난 일기 {dates.length}개</h3>
+          <ul className="space-y-2">
+            {dates.map((d) => (
+              <li key={d}>
+                <button
+                  onClick={() => { setDate(d); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  className={`w-full text-left p-3 rounded-2xl border ${lm ? 'bg-white border-slate-100' : 'bg-gray-900 border-gray-800'}`}
+                >
+                  <p className={`text-xs font-bold ${lm ? 'text-slate-700' : 'text-gray-200'}`}>{d}</p>
+                  <p className={`text-xs truncate ${lm ? 'text-slate-500' : 'text-gray-400'}`}>
+                    {entries[d].items.find((i) => i.a.trim())?.a || entries[d].note}
+                  </p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={deleteConfirm}
+        title="일기 삭제"
+        message={`${date} 일기를 삭제할까요? 되돌릴 수 없어요.`}
+        onConfirm={() => { saveEntry(date, null); setVersion((v) => v + 1); setDeleteConfirm(false); }}
+        onCancel={() => setDeleteConfirm(false)}
+      />
+    </div>
+  );
+}

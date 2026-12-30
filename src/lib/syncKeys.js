@@ -6,6 +6,7 @@
 
 export const SYNC_KEYS = [
   { key: 'kang-deok-boo-memos', fallback: [] },
+  { key: 'kang-deok-boo-diary', fallback: {} },
   { key: 'kang-deok-boo-wishlist', fallback: [] },
   { key: 'kang-deok-boo-timebox', fallback: {} },
   { key: 'kang-deok-boo-timebox-settings', fallback: null },

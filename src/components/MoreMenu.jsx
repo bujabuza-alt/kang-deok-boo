@@ -8,6 +8,7 @@ import { ChevronLeft } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { MealMenu } from './MealMenu';
 import { MemoApp } from './MemoApp';
+import { DiaryApp } from './DiaryApp';
 import { WishlistApp } from './WishlistApp';
 import { WorkoutApp } from './WorkoutApp';
 import { SettingsPanel } from './SettingsPanel';
@@ -20,6 +21,7 @@ export { MORE_FEATURES };
 export const FEATURE_COMPONENTS = {
   meal: MealMenu,
   memo: MemoApp,
+  diary: DiaryApp,
   wishlist: WishlistApp,
   workout: WorkoutApp,
   settings: SettingsPanel,
