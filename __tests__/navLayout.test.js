@@ -21,10 +21,10 @@ describe('normalizeHomeLayout', () => {
   });
 
   test('keeps saved order and appends missing cards', () => {
-    const out = normalizeHomeLayout({ cards: [{ id: 'expense', visible: false, size: 'compact' }, { id: 'todo' }], shortcutStyle: 'list' });
+    const out = normalizeHomeLayout({ cards: [{ id: 'expense', visible: false, size: 'compact' }, { id: 'shortcuts' }], shortcutStyle: 'list' });
     expect(out.cards[0]).toEqual({ id: 'expense', visible: false, size: 'compact' });
     expect(out.cards.map((c) => c.id).sort()).toEqual([...HOME_CARD_IDS].sort());
-    expect(out.shortcutStyle).toBe('list');
+    expect(out).not.toHaveProperty('shortcutStyle');
   });
 });
 

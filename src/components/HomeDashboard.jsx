@@ -1,11 +1,8 @@
 'use client';
 // ──────────────────────────────────────────────────────────────────────────────
 // components/HomeDashboard.jsx
-// '홈' 탭. 이번달 지출/오늘의 타임박스를 한눈에 보여주고,
-// 하단 탭바에 없는 나머지 기능(식사메뉴/메모/위시리스트/운동/설정)으로
-// 바로 이동할 수 있는 바로가기를 제공합니다.
-// '편집'을 누르면 카드 순서·표시 여부·크기(자세히/간단히)와 바로가기 표시 방식을
-// 사용자가 직접 바꿀 수 있습니다.
+// '홈' 탭. 카테고리마다 요약 카드를 하나씩 보여주고, 누르면 해당 화면으로 이동합니다.
+// '편집'을 누르면 카드 순서·표시 여부·크기(자세히/간단히)를 사용자가 직접 바꿀 수 있습니다.
 // ──────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState } from 'react';
 import {
@@ -17,6 +14,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   Wallet, CalendarClock, ChevronRight, GripVertical, Eye, EyeOff, SlidersHorizontal,
+  Utensils, StickyNote, NotebookPen, ShoppingBag, Dumbbell,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useTimebox, currentSlotKey } from '@/hooks/useTimebox';
@@ -26,14 +24,23 @@ import { fmt } from '@/expense/utils';
 import { getBudgetSummary } from '@/expense/bridge';
 import { Card } from './ui/Card';
 import { useCategoryPrefs } from '@/hooks/useCategoryPrefs';
-import { isShortcut } from '@/lib/categories';
-import { NAV_ITEMS, MAIN_TABS } from './navItems';
+import { useMemos } from '@/hooks/useMemos';
+import { useDiary } from '@/hooks/useDiary';
+import { useWishlist } from '@/hooks/useWishlist';
+import { useWorkouts } from '@/hooks/useWorkouts';
+import { diaryDate } from '@/lib/diary';
+import { summarize } from '@/lib/workout';
+import { PRESET_MENUS, useCustomMenus } from './MealMenu';
 import { CategoryManager } from './CategoryManager';
 
 const CARD_LABELS = {
   expense: '이번달 지출',
   timebox: '오늘의 타임박스',
-  shortcuts: '바로가기',
+  meal: '식사메뉴',
+  memo: '메모',
+  diary: '오늘의 일기',
+  wishlist: '위시리스트',
+  workout: '오늘의 운동',
 };
 
 function todayStr() {
@@ -62,7 +69,17 @@ function SummaryCard({ lm, icon: Icon, iconCls, title, subtitle, onClick, compac
   );
 }
 
-function SortableLayoutRow({ card, lm, shortcutStyle, onToggleVisible, onToggleSize, onToggleStyle }) {
+// 카드 상세에 보여줄 짧은 목록
+function SummaryLines({ lines, cls }) {
+  if (lines.length === 0) return null;
+  return (
+    <ul className={`mt-2 pl-12 space-y-0.5 text-xs ${cls}`}>
+      {lines.map((l) => <li key={l.id} className="truncate">{l.text}</li>)}
+    </ul>
+  );
+}
+
+function SortableLayoutRow({ card, lm, onToggleVisible, onToggleSize }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: card.id });
   const chip = (active) =>
     `text-[11px] px-2 py-1 rounded-lg font-semibold ${
@@ -87,15 +104,9 @@ function SortableLayoutRow({ card, lm, shortcutStyle, onToggleVisible, onToggleS
       <span className={`flex-1 text-sm font-medium ${card.visible ? (lm ? 'text-slate-700' : 'text-gray-200') : lm ? 'text-slate-300' : 'text-gray-600'}`}>
         {CARD_LABELS[card.id]}
       </span>
-      {card.id === 'shortcuts' ? (
-        <button onClick={onToggleStyle} className={chip(true)} aria-label="바로가기 표시 방식 변경">
-          {shortcutStyle === 'grid' ? '그리드' : '목록'}
-        </button>
-      ) : (
-        <button onClick={onToggleSize} className={chip(card.size === 'full')} aria-label="카드 크기 변경">
-          {card.size === 'full' ? '자세히' : '간단히'}
-        </button>
-      )}
+      <button onClick={onToggleSize} className={chip(card.size === 'full')} aria-label="카드 크기 변경">
+        {card.size === 'full' ? '자세히' : '간단히'}
+      </button>
       <button
         onClick={onToggleVisible}
         className={`p-1.5 ${card.visible ? (lm ? 'text-indigo-600' : 'text-violet-400') : lm ? 'text-slate-400' : 'text-gray-500'}`}
@@ -107,13 +118,15 @@ function SortableLayoutRow({ card, lm, shortcutStyle, onToggleVisible, onToggleS
   );
 }
 
-function LayoutEditor({ lm, layout, onChange }) {
+function LayoutEditor({ lm, layout, removed, onChange }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
   const ids = layout.cards.map((c) => c.id);
+  // 삭제한 카테고리의 카드는 홈에 나오지 않으므로 목록에서도 뺍니다.
+  const cards = layout.cards.filter((c) => !removed.includes(c.id));
   const patch = (id, fn) => onChange({ ...layout, cards: layout.cards.map((c) => (c.id === id ? fn(c) : c)) });
 
   const handleDragEnd = ({ active, over }) => {
@@ -127,17 +140,15 @@ function LayoutEditor({ lm, layout, onChange }) {
         드래그로 순서를 바꾸고, 크기(자세히/간단히)와 표시 여부를 고르세요.
       </p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        <SortableContext items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           <ul className="space-y-2">
-            {layout.cards.map((card) => (
+            {cards.map((card) => (
               <SortableLayoutRow
                 key={card.id}
                 card={card}
                 lm={lm}
-                shortcutStyle={layout.shortcutStyle}
                 onToggleVisible={() => patch(card.id, (c) => ({ ...c, visible: !c.visible }))}
                 onToggleSize={() => patch(card.id, (c) => ({ ...c, size: c.size === 'full' ? 'compact' : 'full' }))}
-                onToggleStyle={() => onChange({ ...layout, shortcutStyle: layout.shortcutStyle === 'grid' ? 'list' : 'grid' })}
               />
             ))}
           </ul>
@@ -160,14 +171,11 @@ export function HomeDashboard({ onGoExpense, onGoTimebox, onOpenMore }) {
   const { layout, saveLayout } = useHomeLayout();
   const [editing, setEditing] = useState(false);
   const { prefs } = useCategoryPrefs();
-  const shortcuts = NAV_ITEMS.filter(
-    (t) => t.id !== 'home' && !prefs.removed.includes(t.id) && isShortcut(prefs, t.id, MAIN_TABS.map((m) => m.id))
-  );
-  const openShortcut = (id) => {
-    if (id === 'expense') onGoExpense();
-    else if (id === 'timebox') onGoTimebox();
-    else onOpenMore(id);
-  };
+  const { memos } = useMemos();
+  const { entries } = useDiary();
+  const { items: wishes } = useWishlist();
+  const { logs } = useWorkouts();
+  const { custom: customMenus } = useCustomMenus();
 
   const today = todayStr();
   const muted = lm ? 'text-slate-400' : 'text-gray-500';
@@ -236,39 +244,84 @@ export function HomeDashboard({ onGoExpense, onGoTimebox, onOpenMore }) {
             )}
           </SummaryCard>
         );
-      case 'shortcuts':
-        return layout.shortcutStyle === 'list' ? (
-          <Card key={id} className="!p-1">
-            {shortcuts.map(({ id: fid, label, icon: Icon }) => (
-              <button
-                key={fid}
-                onClick={() => openShortcut(fid)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left ${lm ? 'hover:bg-slate-50' : 'hover:bg-gray-800'}`}
-              >
-                <Icon className={`w-4 h-4 ${lm ? 'text-indigo-600' : 'text-violet-400'}`} />
-                <span className={`flex-1 text-sm ${lm ? 'text-slate-700' : 'text-gray-200'}`}>{label}</span>
-                <ChevronRight className={`w-4 h-4 ${lm ? 'text-slate-300' : 'text-gray-600'}`} />
-              </button>
-            ))}
-          </Card>
-        ) : (
-          <div key={id} className="grid grid-cols-4 gap-3 pt-2">
-            {shortcuts.map(({ id: fid, label, icon: Icon }) => (
-              <button
-                key={fid}
-                onClick={() => openShortcut(fid)}
-                className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border transition-colors ${
-                  lm ? 'bg-white border-slate-100 hover:border-indigo-200' : 'bg-gray-900 border-gray-800 hover:border-violet-700'
-                }`}
-              >
-                <Icon className={`w-5 h-5 ${lm ? 'text-indigo-600' : 'text-violet-400'}`} />
-                <span className={`text-[11px] font-medium text-center leading-tight ${lm ? 'text-slate-700' : 'text-gray-200'}`}>
-                  {label}
-                </span>
-              </button>
-            ))}
-          </div>
+      case 'meal': {
+        const menus = [...PRESET_MENUS, ...customMenus];
+        const pick = menus[Math.floor(Date.parse(`${today}T00:00:00Z`) / 86400000) % menus.length];
+        return (
+          <SummaryCard
+            key={id} lm={lm} compact={compact} onClick={() => onOpenMore(id)}
+            icon={Utensils} iconCls={lm ? 'bg-orange-50 text-orange-600' : 'bg-orange-950/30 text-orange-400'}
+            title={CARD_LABELS[id]}
+            subtitle={compact ? `오늘은 ${pick} 어때요?` : `메뉴 ${menus.length}개`}
+          >
+            <p className={`mt-2 pl-12 text-xs ${body}`}>오늘은 <b>{pick}</b> 어때요?</p>
+          </SummaryCard>
         );
+      }
+      case 'memo': {
+        const top = [...memos]
+          .sort((a, b) => (!!b.pinned - !!a.pinned) || new Date(b.updatedAt) - new Date(a.updatedAt))
+          .slice(0, 3);
+        return (
+          <SummaryCard
+            key={id} lm={lm} compact={compact} onClick={() => onOpenMore(id)}
+            icon={StickyNote} iconCls={lm ? 'bg-yellow-50 text-yellow-600' : 'bg-yellow-950/30 text-yellow-400'}
+            title={CARD_LABELS[id]}
+            subtitle={memos.length === 0 ? '아직 등록된 메모가 없어요' : `메모 ${memos.length}개`}
+          >
+            <SummaryLines cls={body} lines={top.map((m) => ({ id: m.id, text: m.title || m.body || '(제목 없음)' }))} />
+          </SummaryCard>
+        );
+      }
+      case 'diary': {
+        const entry = entries[diaryDate()];
+        const lines = entry
+          ? [...entry.items.map((i) => i.a), entry.note].filter((t) => t.trim()).slice(0, 3)
+          : [];
+        return (
+          <SummaryCard
+            key={id} lm={lm} compact={compact} onClick={() => onOpenMore(id)}
+            icon={NotebookPen} iconCls={lm ? 'bg-sky-50 text-sky-600' : 'bg-sky-950/30 text-sky-400'}
+            title={CARD_LABELS[id]}
+            subtitle={entry ? '오늘 일기를 썼어요' : '오늘 일기를 아직 안 썼어요'}
+          >
+            <SummaryLines cls={body} lines={lines.map((text, idx) => ({ id: idx, text }))} />
+          </SummaryCard>
+        );
+      }
+      case 'wishlist': {
+        const pending = wishes.filter((w) => !w.purchased);
+        return (
+          <SummaryCard
+            key={id} lm={lm} compact={compact} onClick={() => onOpenMore(id)}
+            icon={ShoppingBag} iconCls={lm ? 'bg-pink-50 text-pink-600' : 'bg-pink-950/30 text-pink-400'}
+            title={CARD_LABELS[id]}
+            subtitle={
+              pending.length === 0
+                ? '사고 싶은 걸 담아보세요'
+                : `미구매 ${pending.length}개 · 예상 ₩${fmt(pending.reduce((s, w) => s + (w.price || 0), 0))}`
+            }
+          >
+            <SummaryLines
+              cls={body}
+              lines={pending.slice(0, 3).map((w) => ({ id: w.id, text: w.price != null ? `${w.name} · ₩${fmt(w.price)}` : w.name }))}
+            />
+          </SummaryCard>
+        );
+      }
+      case 'workout': {
+        const done = summarize(logs, today);
+        return (
+          <SummaryCard
+            key={id} lm={lm} compact={compact} onClick={() => onOpenMore(id)}
+            icon={Dumbbell} iconCls={lm ? 'bg-indigo-50 text-indigo-600' : 'bg-violet-950/30 text-violet-400'}
+            title={CARD_LABELS[id]}
+            subtitle={done.length === 0 ? '오늘 기록이 아직 없어요' : `오늘 ${done.reduce((s, e) => s + e.sets, 0)}세트`}
+          >
+            <SummaryLines cls={body} lines={done.slice(0, 3).map((e) => ({ id: e.exerciseId, text: `${e.name} ${e.sets}세트` }))} />
+          </SummaryCard>
+        );
+      }
       default:
         return null;
     }
@@ -292,7 +345,7 @@ export function HomeDashboard({ onGoExpense, onGoTimebox, onOpenMore }) {
 
       {editing ? (
         <>
-          <LayoutEditor lm={lm} layout={layout} onChange={saveLayout} />
+          <LayoutEditor lm={lm} layout={layout} removed={prefs.removed} onChange={saveLayout} />
           <CategoryManager />
         </>
       ) : (

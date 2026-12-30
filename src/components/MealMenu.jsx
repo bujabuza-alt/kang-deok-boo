@@ -5,7 +5,7 @@ import { useTheme } from '@/context/ThemeContext';
 
 const STORAGE_KEY = 'gangdeokbu-meal-menu-custom';
 
-const PRESET_MENUS = [
+export const PRESET_MENUS = [
   '돈까스 김치나베', '콩국수', '오므라이스', '미트볼 토마토 파스타',
   '브런치플레터', '수제칼국수', '불고기', '김치짜글이', '마제덮밥',
   '카츠동', '볶음밥', '된장찌개', '두부부침', '김치찌개', '치킨 리소토',
@@ -24,7 +24,7 @@ const PRESET_MENUS = [
   '쫄면', '제육볶음',
 ];
 
-function useCustomMenus() {
+export function useCustomMenus() {
   const [custom, setCustom] = useState([]);
   const [loaded, setLoaded] = useState(false);
 
