@@ -8,8 +8,10 @@ import { ChevronLeft } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { MealMenu } from './MealMenu';
 import { MemoApp } from './MemoApp';
+import { DiaryApp } from './DiaryApp';
 import { WishlistApp } from './WishlistApp';
 import { WorkoutApp } from './WorkoutApp';
+import { useCategoryPrefs } from '@/hooks/useCategoryPrefs';
 import { SettingsPanel } from './SettingsPanel';
 import { IconButton } from './ui/IconButton';
 import { MORE_FEATURES, MAIN_TABS } from './navItems';
@@ -20,6 +22,7 @@ export { MORE_FEATURES };
 export const FEATURE_COMPONENTS = {
   meal: MealMenu,
   memo: MemoApp,
+  diary: DiaryApp,
   wishlist: WishlistApp,
   workout: WorkoutApp,
   settings: SettingsPanel,
@@ -30,6 +33,7 @@ export const FEATURE_COMPONENTS = {
 export function MoreMenu({ feature, onSelectFeature, navTabs = [], onGoTab }) {
   const { theme } = useTheme();
   const lm = theme === 'light';
+  const { prefs } = useCategoryPrefs();
 
   if (feature) {
     const Feature = FEATURE_COMPONENTS[feature];
@@ -46,8 +50,8 @@ export function MoreMenu({ feature, onSelectFeature, navTabs = [], onGoTab }) {
   }
 
   // 하단 탭에 이미 있는 화면은 빼고 보여줍니다.
-  const hiddenMain = MAIN_TABS.filter((t) => !navTabs.includes(t.id)).map((t) => ({ ...t, main: true }));
-  const hiddenFeatures = MORE_FEATURES.filter((f) => !navTabs.includes(f.id));
+  const hiddenMain = MAIN_TABS.filter((t) => !navTabs.includes(t.id) && !prefs.removed.includes(t.id)).map((t) => ({ ...t, main: true }));
+  const hiddenFeatures = MORE_FEATURES.filter((f) => !navTabs.includes(f.id) && !prefs.removed.includes(f.id));
 
   return (
     <div className="max-w-3xl mx-auto w-full px-4 py-6">

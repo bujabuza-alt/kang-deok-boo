@@ -5,7 +5,7 @@
 // ──────────────────────────────────────────────────────────────────────────────
 import {
   Home, Wallet, MoreHorizontal, CalendarClock,
-  Utensils, StickyNote, ShoppingBag, Dumbbell, Settings,
+  Utensils, StickyNote, NotebookPen, ShoppingBag, Dumbbell, Settings,
 } from 'lucide-react';
 
 export const MAIN_TABS = [
@@ -18,6 +18,7 @@ export const MAIN_TABS = [
 export const MORE_FEATURES = [
   { id: 'meal', label: '식사메뉴', icon: Utensils },
   { id: 'memo', label: '메모', icon: StickyNote },
+  { id: 'diary', label: '일기', icon: NotebookPen },
   { id: 'wishlist', label: '위시리스트', icon: ShoppingBag },
   { id: 'workout', label: '운동', icon: Dumbbell },
   { id: 'settings', label: '설정', icon: Settings },

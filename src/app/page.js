@@ -8,6 +8,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { TimeboxPlanner } from '@/components/TimeboxPlanner';
 import { PushScheduler } from '@/components/PushScheduler';
 import { useNavTabs } from '@/hooks/useNavTabs';
+import { useCategoryPrefs } from '@/hooks/useCategoryPrefs';
 import { useTheme } from '@/context/ThemeContext';
 
 export default function HomePage() {
@@ -17,7 +18,9 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState('home');
   const [moreFeature, setMoreFeature] = useState(null);
 
-  const { navTabs } = useNavTabs();
+  const { navTabs: savedTabs } = useNavTabs();
+  const { prefs } = useCategoryPrefs();
+  const navTabs = savedTabs.filter((id) => !prefs.removed.includes(id));
 
   // 하단 탭에 올라가 있는 기능이면 그 탭으로, 아니면 '더보기' 안에서 엽니다.
   const openMoreFeature = (feature) => {

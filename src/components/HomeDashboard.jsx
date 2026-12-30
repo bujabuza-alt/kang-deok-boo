@@ -25,7 +25,10 @@ import { DEFAULT_HOME_LAYOUT } from '@/lib/homeLayout';
 import { fmt } from '@/expense/utils';
 import { getBudgetSummary } from '@/expense/bridge';
 import { Card } from './ui/Card';
-import { MORE_FEATURES } from './MoreMenu';
+import { useCategoryPrefs } from '@/hooks/useCategoryPrefs';
+import { isShortcut } from '@/lib/categories';
+import { NAV_ITEMS, MAIN_TABS } from './navItems';
+import { CategoryManager } from './CategoryManager';
 
 const CARD_LABELS = {
   expense: '이번달 지출',
@@ -156,6 +159,15 @@ export function HomeDashboard({ onGoExpense, onGoTimebox, onOpenMore }) {
   const { getDay } = useTimebox();
   const { layout, saveLayout } = useHomeLayout();
   const [editing, setEditing] = useState(false);
+  const { prefs } = useCategoryPrefs();
+  const shortcuts = NAV_ITEMS.filter(
+    (t) => t.id !== 'home' && !prefs.removed.includes(t.id) && isShortcut(prefs, t.id, MAIN_TABS.map((m) => m.id))
+  );
+  const openShortcut = (id) => {
+    if (id === 'expense') onGoExpense();
+    else if (id === 'timebox') onGoTimebox();
+    else onOpenMore(id);
+  };
 
   const today = todayStr();
   const muted = lm ? 'text-slate-400' : 'text-gray-500';
@@ -227,10 +239,10 @@ export function HomeDashboard({ onGoExpense, onGoTimebox, onOpenMore }) {
       case 'shortcuts':
         return layout.shortcutStyle === 'list' ? (
           <Card key={id} className="!p-1">
-            {MORE_FEATURES.map(({ id: fid, label, icon: Icon }) => (
+            {shortcuts.map(({ id: fid, label, icon: Icon }) => (
               <button
                 key={fid}
-                onClick={() => onOpenMore(fid)}
+                onClick={() => openShortcut(fid)}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left ${lm ? 'hover:bg-slate-50' : 'hover:bg-gray-800'}`}
               >
                 <Icon className={`w-4 h-4 ${lm ? 'text-indigo-600' : 'text-violet-400'}`} />
@@ -241,10 +253,10 @@ export function HomeDashboard({ onGoExpense, onGoTimebox, onOpenMore }) {
           </Card>
         ) : (
           <div key={id} className="grid grid-cols-4 gap-3 pt-2">
-            {MORE_FEATURES.map(({ id: fid, label, icon: Icon }) => (
+            {shortcuts.map(({ id: fid, label, icon: Icon }) => (
               <button
                 key={fid}
-                onClick={() => onOpenMore(fid)}
+                onClick={() => openShortcut(fid)}
                 className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border transition-colors ${
                   lm ? 'bg-white border-slate-100 hover:border-indigo-200' : 'bg-gray-900 border-gray-800 hover:border-violet-700'
                 }`}
@@ -279,9 +291,12 @@ export function HomeDashboard({ onGoExpense, onGoTimebox, onOpenMore }) {
       </div>
 
       {editing ? (
-        <LayoutEditor lm={lm} layout={layout} onChange={saveLayout} />
+        <>
+          <LayoutEditor lm={lm} layout={layout} onChange={saveLayout} />
+          <CategoryManager />
+        </>
       ) : (
-        layout.cards.filter((c) => c.visible).map(renderCard)
+        layout.cards.filter((c) => c.visible && !prefs.removed.includes(c.id)).map(renderCard)
       )}
     </div>
   );
