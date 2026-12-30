@@ -4,7 +4,7 @@
 // 새 섹션이 추가되면 저장된 순서 끝에 자동으로 붙습니다.
 // ──────────────────────────────────────────────────────────────────────────────
 
-export const SETTINGS_SECTION_IDS = ['theme', 'navTabs', 'expense', 'sync', 'data', 'appInfo'];
+export const SETTINGS_SECTION_IDS = ['theme', 'categories', 'navTabs', 'expense', 'sync', 'data', 'appInfo'];
 
 export const DEFAULT_SETTINGS_LAYOUT = { order: SETTINGS_SECTION_IDS, collapsed: [] };
 

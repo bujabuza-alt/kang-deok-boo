@@ -14,6 +14,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Eye, EyeOff } from 'lucide-react';
 import { useNavTabs } from '@/hooks/useNavTabs';
+import { useCategoryPrefs } from '@/hooks/useCategoryPrefs';
 import { DEFAULT_NAV_TABS, MAX_NAV_TABS, MORE_TAB_ID } from '@/lib/navTabs';
 import { NAV_ITEMS } from './navItems';
 
@@ -54,8 +55,10 @@ function SortableRow({ item, visible, canShow, onToggle, lm }) {
 export function NavTabsSection({ mutedCls, lm }) {
   const { navTabs, saveNavTabs } = useNavTabs();
 
-  const visibleIds = navTabs.filter((id) => id !== MORE_TAB_ID);
-  const order = [...visibleIds, ...NAV_ITEMS.map((t) => t.id).filter((id) => !visibleIds.includes(id))];
+  const { prefs } = useCategoryPrefs();
+  const items = NAV_ITEMS.filter((t) => !prefs.removed.includes(t.id));
+  const visibleIds = navTabs.filter((id) => id !== MORE_TAB_ID && !prefs.removed.includes(id));
+  const order = [...visibleIds, ...items.map((t) => t.id).filter((id) => !visibleIds.includes(id))];
   const itemById = Object.fromEntries(NAV_ITEMS.map((t) => [t.id, t]));
   const canShow = visibleIds.length < MAX_NAV_TABS - 1;
 

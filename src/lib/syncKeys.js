@@ -11,6 +11,7 @@ export const SYNC_KEYS = [
   { key: 'kang-deok-boo-timebox', fallback: {} },
   { key: 'kang-deok-boo-timebox-settings', fallback: null },
   { key: 'kang-deok-boo-nav-tabs', fallback: null },
+  { key: 'kang-deok-boo-categories', fallback: null },
   { key: 'kang-deok-boo-home-layout', fallback: null },
   { key: 'kang-deok-boo-settings-layout', fallback: null },
   { key: 'kang-deok-boo-workouts', fallback: null },

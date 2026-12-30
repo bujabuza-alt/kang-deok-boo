@@ -26,6 +26,8 @@ export const DIARY_QUESTIONS = [
   ],
 ];
 
+export const MAX_PHOTOS = 6;
+
 // 자정을 넘겨 쓰는 경우가 많으므로, 새벽 4시 전까지는 전날 일기로 봅니다.
 const DAY_STARTS_AT_HOUR = 4;
 
@@ -43,9 +45,13 @@ export function questionsFor(date) {
 export function draftFor(entries, date) {
   const saved = entries[date];
   if (saved) return saved;
-  return { items: questionsFor(date).map((q) => ({ q, a: '' })), note: '' };
+  return { items: questionsFor(date).map((q) => ({ q, a: '' })), note: '', images: [] };
+}
+
+export function imageIds(entries) {
+  return Object.values(entries || {}).flatMap((e) => e.images || []);
 }
 
 export function isEmptyEntry(entry) {
-  return !entry.note.trim() && entry.items.every((i) => !i.a.trim());
+  return !entry.note.trim() && !entry.images?.length && entry.items.every((i) => !i.a.trim());
 }

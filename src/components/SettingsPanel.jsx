@@ -15,7 +15,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  DatabaseBackup, Download, Upload, Sun, Moon, Info, Wallet, RefreshCw, Palette, PanelBottom, Link2,
+  DatabaseBackup, Download, Upload, Sun, Moon, Info, Wallet, RefreshCw, Palette, PanelBottom, Link2, LayoutGrid,
   ChevronDown, GripVertical, SlidersHorizontal,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -23,6 +23,9 @@ import { useSettingsLayout } from '@/hooks/useSettingsLayout';
 import { DEFAULT_SETTINGS_LAYOUT } from '@/lib/settingsLayout';
 import { ls, exportJSON } from '@/expense/utils';
 import { SYNC_KEYS } from '@/lib/syncKeys';
+import { CategoryManager } from '@/components/CategoryManager';
+import { exportImages, importImages } from '@/lib/diaryImages';
+import { imageIds } from '@/lib/diary';
 import { SyncSettings } from '@/components/SyncSettings';
 import { NavTabsSection } from '@/components/NavTabsSection';
 import { useExpenseSettingsData } from '@/expense/useExpenseSettingsData';
@@ -39,6 +42,7 @@ const mutedCls = (lm) => `text-xs ${lm ? 'text-slate-400' : 'text-gray-500'}`;
 
 const SECTION_META = {
   theme: { icon: Palette, title: '테마' },
+  categories: { icon: LayoutGrid, title: '카테고리 관리' },
   navTabs: { icon: PanelBottom, title: '하단 탭 구성' },
   expense: { icon: Wallet, title: '지출 관리' },
   sync: { icon: Link2, title: '기기 동기화' },
@@ -148,9 +152,10 @@ export function SettingsPanel() {
     setTimeout(() => setMsg(null), 3000);
   };
 
-  const doFullExport = () => {
+  const doFullExport = async () => {
     const data = { type: 'kdb-full', version: 1, exportedAt: new Date().toISOString() };
     BACKUP_KEYS.forEach(({ key, fallback }) => { data[key] = ls.get(key, fallback); });
+    data.diaryImages = await exportImages(imageIds(data['kang-deok-boo-diary']));
     exportJSON(`kang-deok-boo-backup-${today()}.json`, data);
     showMsg('success', '전체 데이터를 내보냈습니다.');
   };
@@ -168,6 +173,7 @@ export function SettingsPanel() {
         if (json.type === 'kdb-full') {
           if (!window.confirm('전체 데이터를 복원할까요? 현재 데이터는 모두 사라지고, 복원 후 앱이 새로고침됩니다.')) return;
           BACKUP_KEYS.forEach(({ key, fallback }) => { if (key in json) ls.set(key, json[key] ?? fallback); });
+          if (json.diaryImages) await importImages(json.diaryImages);
           window.location.reload();
           return;
         }
@@ -247,6 +253,7 @@ export function SettingsPanel() {
         ))}
       </div>
     ),
+    categories: <CategoryManager />,
     navTabs: <NavTabsSection lm={lm} mutedCls={mutedCls} />,
     expense: expenseLoaded ? (
       <div className="space-y-3">

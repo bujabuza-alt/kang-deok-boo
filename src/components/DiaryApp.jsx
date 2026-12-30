@@ -4,13 +4,15 @@
 // '일기' 탭. 오늘의 질문에 답하고, 지난 일기를 날짜별로 다시 보고 고칩니다.
 // 입력 칸을 벗어날 때마다 자동 저장합니다.
 // ──────────────────────────────────────────────────────────────────────────────
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useDiary } from '@/hooks/useDiary';
 import { diaryDate, draftFor } from '@/lib/diary';
 import { IconButton } from './ui/IconButton';
 import { ConfirmDialog } from './ui/ConfirmDialog';
+import { DiaryPhotos } from './DiaryPhotos';
+import { deleteImage, uploadPendingImages } from '@/lib/diaryImages';
 
 function DiaryEditor({ date, initial, lm, onSave }) {
   const [draft, setDraft] = useState(initial);
@@ -21,6 +23,17 @@ function DiaryEditor({ date, initial, lm, onSave }) {
   useEffect(() => {
     if (!dirty) setDraft(JSON.parse(incoming));
   }, [incoming, dirty]);
+
+  // 사진은 처리에 시간이 걸리므로, 그 사이의 최신 입력을 ref로 따라갑니다.
+  const latest = useRef(draft);
+  latest.current = draft;
+  const saveImages = (images) => {
+    const next = { ...latest.current, images };
+    latest.current = next;
+    setDraft(next);
+    onSave(date, next);
+    setDirty(false);
+  };
 
   const change = (next) => { setDraft(next); setDirty(true); };
   const commit = () => {
@@ -58,6 +71,18 @@ function DiaryEditor({ date, initial, lm, onSave }) {
           className={field}
         />
       </label>
+      <div>
+        <span className={label}>사진</span>
+        <DiaryPhotos
+          ids={draft.images || []}
+          lm={lm}
+          onAdd={(id) => saveImages([...(latest.current.images || []), id])}
+          onRemove={(id) => {
+            saveImages(latest.current.images.filter((i) => i !== id));
+            deleteImage(id).catch((e) => console.warn(e));
+          }}
+        />
+      </div>
       <button
         onClick={commit}
         disabled={!dirty}
@@ -77,6 +102,9 @@ export function DiaryApp() {
   const [date, setDate] = useState(today);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [version, setVersion] = useState(0); // 삭제 후 입력 칸을 새로 만듭니다.
+
+  // 오프라인 등으로 올라가지 못한 사진을 다시 올립니다.
+  useEffect(() => { uploadPendingImages().catch(() => {}); }, []);
 
   if (!loaded) return null;
 
@@ -117,7 +145,8 @@ export function DiaryApp() {
                 >
                   <p className={`text-xs font-bold ${lm ? 'text-slate-700' : 'text-gray-200'}`}>{d}</p>
                   <p className={`text-xs truncate ${lm ? 'text-slate-500' : 'text-gray-400'}`}>
-                    {entries[d].items.find((i) => i.a.trim())?.a || entries[d].note}
+                    {entries[d].items.find((i) => i.a.trim())?.a || entries[d].note || '사진'}
+                    {entries[d].images?.length ? ` · 사진 ${entries[d].images.length}장` : ''}
                   </p>
                 </button>
               </li>
@@ -130,7 +159,7 @@ export function DiaryApp() {
         open={deleteConfirm}
         title="일기 삭제"
         message={`${date} 일기를 삭제할까요? 되돌릴 수 없어요.`}
-        onConfirm={() => { saveEntry(date, null); setVersion((v) => v + 1); setDeleteConfirm(false); }}
+        onConfirm={() => { (entries[date]?.images || []).forEach((id) => deleteImage(id).catch(() => {})); saveEntry(date, null); setVersion((v) => v + 1); setDeleteConfirm(false); }}
         onCancel={() => setDeleteConfirm(false)}
       />
     </div>
